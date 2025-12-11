@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Science Project AI Chat (Simple Setup) 🤖</title>
+<link href="fonts.googleapis.com" rel="stylesheet">
+<style>
+  :root {
+      --bg-dark: #121212; --card-dark: #1e1e1e; --text-dark: #ffffff;
+      --user-color: #4da6ff; --ai-color: #ff9800; --btn-bg-dark: #007bff; --btn-hover-dark: #0056b3;
+      --bg-light: #f0f0f0; --card-light: #ffffff; --text-light: #000000;
+      --btn-bg-light: #6c757d; --btn-hover-light: #5a6268;
+      --system-color: #6c757d;
+  }
+  body {
+    background: var(--bg-dark); color: var(--text-dark); font-family: 'Roboto Mono', monospace;
+    padding: 20px; margin: 0; transition: background 0.4s, color 0.4s; display: flex; flex-direction: column; height: 100vh;
+  }
+  body.light { background: var(--bg-light); color: var(--text-light); }
+  .container { max-width: 800px; width: 100%; margin: auto; display: flex; flex-direction: column; flex-grow: 1; }
+  h1 { text-align: center; margin-bottom: 20px; color: var(--ai-color); }
+  #chat-container { background: var(--card-dark); border-radius: 10px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; flex-grow: 1; overflow: hidden; }
+  body.light #chat-container { background: var(--card-light); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); }
+  #chat { padding: 15px; overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 10px; }
+  .message { padding: 10px 15px; border-radius: 15px; max-width: 80%; word-wrap: break-word; line-height: 1.4; }
+  .user-message { align-self: flex-end; background-color: var(--user-color); color: white; }
+  .ai-message { align-self: flex-start; background-color: var(--ai-color); color: black; }
+  .system-message { align-self: flex-start; background-color: var(--system-color); color: white; font-size: 0.8em; padding: 5px 10px; opacity: 0.7; }
+  .input-area { display: flex; padding: 15px; border-top: 1px solid #444; gap: 10px; }
+  body.light .input-area { border-top: 1px solid #ddd; }
+  #input { flex-grow: 1; padding: 12px; border: none; border-radius: 20px; background-color: #333; color: white; font-family: inherit; outline: none; }
+  body.light #input { background-color: #eee; color: black; }
+  button { padding: 10px 15px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; transition: background-color 0.3s; }
+  #send { background-color: var(--btn-bg-dark); color: white; }
+  #send:hover { background-color: var(--btn-hover-dark); }
+  #toggle { background-color: transparent; border: 1px solid var(--text-dark); color: var(--text-dark); font-size: 14px; margin-bottom: 15px; align-self: center; width: auto; padding: 8px 16px; }
+  body.light #toggle { border-color: var(--text-light); color: var(--text-light); }
+  #toggle:hover { opacity: 0.8; }
+</style>
+</head>
+<body>
+<div class="container">
+    <button id="toggle">Toggle Dark/Light Mode</button>
+    <h1>Science Project AI Chat 🤖</h1>
+    <div id="chat-container">
+        <div id="chat"></div>
+        <div class="input-area">
+            <input type="text" id="input" placeholder="Ask me anything..."/>
+            <button id="send">Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const send = document.getElementById('send');
+const toggle = document.getElementById('toggle');
+
+let conversation = [];
+// NOTE: For a science project, we put the API key here. 
+// For professional apps, you need a backend server (as explained before).
+const OPENAI_API_KEY = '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'; 
+
+async function callOpenAI(query) {
+    if (OPENAI_API_KEY.includes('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 ')) {
+        return "ERROR: Please insert your actual OpenAI API key into the script code.";
+    }
+    
+    appendMessage('System', `Connecting to OpenAI API...`);
+
+    try {
+        const response = await fetch('api.openai.com', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${OPENAI_API_KEY}` // API Key used here
+            },
+            body: JSON.stringify({
+                model: "gpt-3.5-turbo",
+                messages: [{"role": "user", "content": query}],
+                max_tokens: 150,
+            }),
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(`API Error: ${errorData.error.message || response.statusText}`);
+        }
+
+        const data = await response.json();
+        // Extract the actual text response from the API result
+        return data.choices[0].message.content; 
+
+    } catch (error) {
+        console.error("Fetch error:", error);
+        return `Sorry, something went wrong: ${error.message}`;
+    }
+}
+
+async function sendQuestion() {
+    const question = input.value.trim();
+    if (!question) return;
+
+    appendMessage('User', question);
+    input.value = '';
+    
+    // Call the real API function and wait for the answer
+    const answer = await callOpenAI(question);
+    
+    // Display the AI answer
+    appendMessage('AI', answer);
+}
+
+function appendMessage(role, message) {
+    conversation.push({role, content: message});
+    const div = document.createElement('div');
+    div.innerHTML = message;
+    div.className = `message ${role.toLowerCase()}-message`;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+send.addEventListener('click', sendQuestion);
+input.addEventListener('keypress', e => { if (e.key === 'Enter') sendQuestion(); });
+
+document.addEventListener('DOMContentLoaded', () => {
+    appendMessage('AI', "Welcome! Enter your OpenAI API key into the script to get started. I can answer any question after that.");
+});
+
+toggle.addEventListener('click', () => {
+  document.body.classList.toggle('light');
+});
+</script>
+</body>
+</html>
